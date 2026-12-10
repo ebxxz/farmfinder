@@ -1,0 +1,6 @@
+select(2, ...).LoadData("APP_INFO","Global",[[return {version="1.0.16",lastSync=1796684434,message={id=0,msg=""},news={}}]])
+select(2, ...).LoadData("AUCTIONDB_REGION_STAT","Forever-EU",[[return {downloadTime=1796602796,fields={"itemString","regionMarketValue"},data={{25,6DS},{2318,1P},{4306,68},{6358,53},{2589,Q}}}]])
+select(2, ...).LoadData("AUCTIONDB_COMMODITY_HISTORICAL","Forever-EU",[[return {downloadTime=1796602802,fields={"itemString","historical"},data={}}]])
+select(2, ...).LoadData("AUCTIONDB_REGION_SALE","Forever-EU",[[return {downloadTime=1796604601,fields={"itemString","regionSale","regionSoldPerDay","regionSalePercent"},data={{887,2G,L0,1A},{2318,18,36A90,T0},{4306,5T,E3B0G,TG},{6358,59,UNHR,QE},{2589,O,B3365,T5}}}]])
+select(2, ...).LoadData("AUCTIONDB_NON_COMMODITY_DATA","Normal-Alliance",[[return {downloadTime=1796682022,fields={"itemString","minBuyout","numAuctions","marketValueRecent"},data={{273087,48N0,14,4IFG},{2773,17,M,17},{2318,1D,GN,1M},{4306,4G,OE,6L},{6358,4G,97,54},{2589,N,MA,R}}}]])
+select(2, ...).LoadData("AUCTIONDB_NON_COMMODITY_SCAN_STAT","Normal-Alliance",[[return {downloadTime=1796682022,fields={"itemString","marketValue"},data={{25,1VL},{2318,1N}}}]])

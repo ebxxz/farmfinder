@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tsm-farmfinder"
+version = "0.1.0"
+description = "Findet lohnende WoW-Farmspots anhand lokaler TSM-Preise und Wowhead-Dropdaten"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+tsm-farmfinder = "tsm_farmfinder.cli:main"
+
+[project.gui-scripts]
+tsm-farmfinder-gui = "tsm_farmfinder.gui:main"
+
+[tool.setuptools]
+packages = ["tsm_farmfinder"]
+
+[tool.setuptools.package-data]
+tsm_farmfinder = ["data/*.json"]
