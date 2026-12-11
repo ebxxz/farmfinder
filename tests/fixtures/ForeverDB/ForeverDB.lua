@@ -39,6 +39,7 @@ end)()
 D.skin = D.skin or {}
 ;(function() local t = D.skin
 t[4234]={2580,5000}
+t[4306]={2580,10000}
 end)()
 D.gold = D.gold or {}
 ;(function() local t = D.gold

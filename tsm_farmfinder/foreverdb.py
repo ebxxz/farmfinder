@@ -26,7 +26,7 @@ from pathlib import Path
 TABLES = {"npc", "obj", "item", "drop", "odrop", "skin", "gold", "spw", "spm", "umap", "umaa", "oskill",
           "zbord", "nfac", "area", "fish"}
 FULL_TABLES = {"drop", "odrop", "skin", "gold", "spw"}
-PARSER_VERSION = 8
+PARSER_VERSION = 9
 
 TOKEN_RE = re.compile(
     r'\s*(?:(?P<str>"(?:[^"\\]|\\.)*")|(?P<num>-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)'
@@ -65,6 +65,8 @@ FISHING_WORDS = ("School", "Wreckage", "Pool", "Floating Debris", "Oil Spill", "
 ITEM_CLASS_TRADE = 7
 SUB_HERB, SUB_METAL = 9, 7
 
+
+SKIN_SUBCLASS = 6  # Itemunterklasse "Leder" der Handwerkswaren (Klasse 7)
 
 class LuaSyntaxError(ValueError):
     pass
@@ -377,6 +379,14 @@ class ForeverDB:
                         kinds[oid] = ("mining", NODE_SKILL.get(name))
                         break
         t["_objkind"] = kinds
+
+        # Kürschnertabelle bereinigen: Echte Kürschnerbeute ist immer Handwerkswaren/Leder (Leder, Bälge,
+        # Schuppen; Klasse 7, Unterklasse 6). Die Tabelle enthält vereinzelt Fehleinträge wie Fleisch und Eier bei
+        # Kondoren, Stoff oder Ausrüstung - die werden verworfen.
+        def is_skin_product(item_id):
+            it = t["item"].get(item_id)
+            return isinstance(it, list) and len(it) > 5 and it[4] == 7 and it[5] == SKIN_SUBCLASS
+        t["skin"] = {iid: v for iid, v in t["skin"].items() if is_skin_product(iid)}
 
         # Datenbasis pro NPC schätzen: kleinste beobachtete Chance ~ 1/Kills (bzw. Kills aus der Gold-Tabelle)
         min_ch: dict[int, float] = {}
