@@ -26,7 +26,7 @@ from pathlib import Path
 TABLES = {"npc", "obj", "item", "drop", "odrop", "skin", "gold", "spw", "spm", "umap", "umaa", "oskill",
           "zbord", "nfac", "area", "fish"}
 FULL_TABLES = {"drop", "odrop", "skin", "gold", "spw"}
-PARSER_VERSION = 9
+PARSER_VERSION = 10
 
 TOKEN_RE = re.compile(
     r'\s*(?:(?P<str>"(?:[^"\\]|\\.)*")|(?P<num>-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)'
@@ -66,6 +66,8 @@ ITEM_CLASS_TRADE = 7
 SUB_HERB, SUB_METAL = 9, 7
 
 
+WORLD_DROP_CLASSES = (2, 4, 9)  # Waffen, Rüstung, Rezepte
+WORLD_DROP_MIN_SOURCES = 10  # ab so vielen NPCs gilt ein Item als Weltdrop
 SKIN_SUBCLASS = 6  # Itemunterklasse "Leder" der Handwerkswaren (Klasse 7)
 
 class LuaSyntaxError(ValueError):
@@ -395,10 +397,12 @@ class ForeverDB:
                 for nid, ch in _flat_pairs(v):
                     if ch and ch > 0 and (nid not in min_ch or ch < min_ch[nid]):
                         min_ch[nid] = ch
+        # Die kleinsten Chancen stammen oft aus Emulator-Daten (0,01 %) und täuschen dann 10000 Kills vor.
+        # Gibt es echte Forever-Aufzeichnungen (Kills in der Gold-Tabelle), zählen deshalb diese.
         kills = {nid: int(round(10000 / ch)) for nid, ch in min_ch.items()}
         for nid, g in t["gold"].items():
-            if isinstance(g, list) and len(g) > 3 and isinstance(g[3], (int, float)):
-                kills[nid] = max(kills.get(nid, 0), int(g[3]))
+            if isinstance(g, list) and len(g) > 3 and isinstance(g[3], (int, float)) and g[3] > 0:
+                kills[nid] = int(g[3])
         t["_kills"] = kills
 
         # Area-ID (AreaTable) -> uiMap der Zone, für Angeldaten und Wowhead-Zonenseiten
@@ -510,6 +514,10 @@ class ForeverDB:
         self.__dict__.pop("_fish_by_item", None)
         return stats
 
+    def _is_boss(self, nid) -> bool:
+        n = self.t["npc"].get(nid) or []
+        return len(n) > 4 and n[4] == 3
+
     def _npc_source(self, nid, method, chance, kills=None, rate_src="ForeverDB"):
         t = self.t
         n = t["npc"].get(nid)
@@ -529,19 +537,39 @@ class ForeverDB:
         it = self.t["item"].get(item_id) or []
         return it[4] if len(it) > 4 else None
 
+    def _world_drop_cap(self, item_id: int, pairs) -> float | None:
+        """Obergrenze (0-1) für Ausrüstung/Rezepte, die als Weltdrop von vielen NPCs fallen.
+
+        Solche Items droppen überall mit ähnlich kleiner Chance (z.B. 0,02 %). Einzelne NPCs mit 35 % oder 100 %
+        stammen aus Mini-Stichproben (1-2 Kills) oder Datenfehlern und werden auf den typischen Wert begrenzt.
+        """
+        if self.item_class(item_id) not in WORLD_DROP_CLASSES:
+            return None
+        chances = sorted(ch for _nid, ch in pairs if ch and ch > 0)
+        if len(chances) < WORLD_DROP_MIN_SOURCES:
+            return None
+        median = chances[len(chances) // 2]
+        p75 = chances[(len(chances) * 3) // 4]
+        return max(5 * median, p75, 1) / 10000
+
     def item(self, item_id: int) -> dict | None:
         t = self.t
         sources = []
         wh_npc = getattr(self, "_wh_npc", {})
         wh_pair = getattr(self, "_wh_pair", {})
         for table, method in (("drop", "drop"), ("skin", "skinning")):
-            for nid, ch in _flat_pairs(t[table].get(item_id)):
+            pairs = list(_flat_pairs(t[table].get(item_id)))
+            cap = self._world_drop_cap(item_id, pairs) if method == "drop" else None
+            for nid, ch in pairs:
                 if not ch or ch <= 0:
                     continue
                 if method in wh_npc.get(nid, {}):
                     continue  # vollständige Wowhead-Loottabelle für diesen NPC vorhanden
                 pair = wh_pair.get((item_id, nid, method))
-                src = self._npc_source(nid, method, pair if pair is not None else ch / 10000,
+                chance = ch / 10000
+                if cap is not None and chance > cap and not self._is_boss(nid):
+                    chance = cap
+                src = self._npc_source(nid, method, pair if pair is not None else chance,
                                        rate_src="Wowhead" if pair is not None else "ForeverDB")
                 if src:
                     sources.append(src)

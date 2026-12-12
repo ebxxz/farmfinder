@@ -271,3 +271,15 @@ class Translations(unittest.TestCase):
             self.assertIn("Best mob farms for level", text)
             self.assertIn("Skinning", text)
             self.assertIn("Farming recommendations", Path(f"{d}/r.html").read_text(encoding="utf-8"))
+
+
+class WorldDropCap(unittest.TestCase):
+    def test_outlier_is_capped(self):
+        db = foreverdb.ForeverDB.__new__(foreverdb.ForeverDB)
+        db.t = {"item": {1: ["Plans", 2, 0, 38, 9, 4]}}
+        pairs = [(n, 2) for n in range(100, 140)] + [(7, 3500)]  # 40x 0,02 %, einmal 35 %
+        cap = db._world_drop_cap(1, pairs)
+        self.assertLess(cap, 0.002)
+        self.assertIsNone(db._world_drop_cap(1, pairs[:5]))  # wenige Quellen: gezielter Drop, nicht begrenzen
+        db.t["item"][1][4] = 7  # Handwerkswaren werden nie begrenzt
+        self.assertIsNone(db._world_drop_cap(1, pairs))
